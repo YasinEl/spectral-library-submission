@@ -1165,21 +1165,16 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       help: "Only when the spectrum has a CCS value. How the mobility was measured for the CCS. Taken from the instrument when unambiguous (timsTOF → TIMS, Synapt → TWIMS)." },
     { id: "drift_gas", label: "IM drift gas", ask: true, kind: "choice", requiredWith: "im", placeholder: "N2, He, CO2, Ar, SF6 …",
       keys: ["DRIFT_GAS", "IM_GAS", "MOBILITY_GAS", "BUFFER_GAS"], help: "Only when the spectrum has a CCS value. The gas in the ion mobility cell, which the CCS value refers to. N2 is standard for small molecules; He is mostly used for protein work." },
-    { id: "im_calibrant", label: "IM calibrant", ask: true, kind: "text", requiredWith: "im", placeholder: "e.g. Agilent ESI tune mix",
-      keys: ["IM_CALIBRANT", "CCS_CALIBRANT", "MOBILITY_CALIBRANT"],
-      help: "Only when the spectrum has a CCS value. Ion mobility calibrant used to convert to CCS. Not needed for stepped-field DTIMS." },
+    { id: "im_calibration_range", label: "IM calibration mass range (m/z)", ask: true, kind: "intrange", requiredWith: "im", placeholder: "e.g. 118-2722",
+      keys: ["IM_CALIBRATION_RANGE", "IM_CALIBRATION_MASS_RANGE", "CCS_CALIBRATION_RANGE", "IM_CALIBRANT_RANGE", "CALIBRANT_MASS_RANGE"],
+      help: "Only when the spectrum has a CCS value. m/z range covered by the calibrant ions used to convert to CCS, as two whole numbers: low-high (e.g. 118-2722)." },
     { id: "im_calibrant_gas", label: "IM calibrant reference gas", ask: true, kind: "choice", requiredWith: "im", placeholder: "N2, He …",
       keys: ["IM_CALIBRANT_GAS", "CALIBRANT_GAS", "CCS_CALIBRANT_GAS", "CALIBRANT_REFERENCE_GAS", "CALIBRATION_GAS"],
       help: "Only when the spectrum has a CCS value. Only for TWIMS and cyclic IMS: the drift gas in which the calibrants' reference CCS values were measured. Calibrating with helium reference values for a nitrogen measurement is a known source of error." },
     { id: "im_calibration_timing", label: "IM calibration timing", ask: true, kind: "choice", requiredWith: "im",
       placeholder: "internal: calibrant in every run, external: same day, external: an earlier day",
       keys: ["IM_CALIBRATION_TIMING", "CCS_CALIBRATION_TIMING", "IM_CALIBRATION", "CALIBRATION_TIMING", "MOBILITY_CALIBRATION"],
-      help: "Only when the spectrum has a CCS value. When the ion mobility calibration behind these CCS values was measured: internal (calibrant in every run, e.g. a Bruker calibration segment), external on the same day, or external on an earlier day. Not needed for stepped-field DTIMS." },
-    { id: "im_replicates", label: "IM injections", ask: true, kind: "count", requiredWith: "im", placeholder: "e.g. 3",
-      keys: ["IM_REPLICATES", "CCS_REPLICATES", "MOBILITY_REPLICATES"], help: "Only when the spectrum has a CCS value. Number of separate injections (or infusions) the CCS value is based on; scans within one LC peak count as one. The RSD is asked from 2 on." },
-    { id: "im_rsd", label: "CCS replicate RSD (%)", ask: true, kind: "percent", requiredWith: "im", placeholder: "e.g. 0.4",
-      keys: ["IM_RSD", "CCS_RSD", "CCS_PRECISION", "IM_PRECISION", "CCS_REPEATABILITY", "CCS_RSD_PERCENT"],
-      help: "Only when the spectrum has a CCS value from 2 or more injections. Relative standard deviation of the CCS across the injections, in %." },
+      help: "Only when the spectrum has a CCS value. When the ion mobility calibration behind these CCS values was measured: internal (calibrant in every run, e.g. a Bruker calibration segment), external on the same day, or external on an earlier day." },
     { id: "ccs", label: "CCS (Å²)", kind: "ccs", allowNone: true, optional: true, im: true,   // per spectrum, from the file only
       keys: ["CCS", "COLLISIONAL_CROSS_SECTION", "COLLISION_CROSS_SECTION", "CCS_A2", "CCS_ANGSTROM2"],
       help: "One or more values, comma-separated when the adduct gives several mobility peaks (189.6, 195.2). Any mobility value triggers the IM questions." },
@@ -1348,14 +1343,10 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       }
       return { status: "ok", value: list, display: list.join(", ") };
     }
-    if (f.kind === "count") {
-      if (!/^\d+$/.test(text) || Number(text) < 1) return { status: "invalid", reason: `"${text}" is not a whole number of measurements` };
-      return { status: "ok", value: Number(text), display: text };
-    }
-    if (f.kind === "percent") {
-      const m = text.match(/^[<±~≈]?\s*(\d+(?:\.\d+)?)\s*%?$/);
-      if (!m || !(Number(m[1]) > 0 || (f.allowZero && Number(m[1]) === 0))) return { status: "invalid", reason: `"${text}" is not a percentage (e.g. 1.5 or 1.5 %)` };
-      return { status: "ok", value: Number(m[1]), display: `${Number(m[1])} %` };
+    if (f.kind === "intrange") {   // "118-2722": two whole m/z values, low < high
+      const m = text.replace(/^m\/z\s*/i, "").match(/^(\d+)\s*[-–]\s*(\d+)$/);
+      if (!m || !(Number(m[1]) < Number(m[2]))) return { status: "invalid", reason: `"${text}" is not a range of two whole numbers, low-high (e.g. 118-2722)` };
+      return { status: "ok", value: { low: Number(m[1]), high: Number(m[2]) }, display: `m/z ${m[1]}–${m[2]}` };
     }
     if (f.kind === "quantity" || f.kind === "resolution" || f.kind === "range") {
       try {
@@ -1596,8 +1587,7 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       underivatized_smiles: "UNDERIVATIZED_SMILES", underivatized_inchi: "UNDERIVATIZED_INCHI", spectrum_type: "PEAK_TYPE",
       resolution: "RESOLUTION", fragment_mass_accuracy: "FRAGMENT_MASS_ACCURACY", collision_gas: "COLLISION_GAS",
       fragment_scan_range: "FRAGMENT_SCAN_RANGE", ccs: "CCS",
-      im_technique: "IM_TECHNIQUE", drift_gas: "DRIFT_GAS", im_calibrant: "IM_CALIBRANT", im_calibrant_gas: "IM_CALIBRANT_GAS", im_calibration_timing: "IM_CALIBRATION_TIMING",
-      im_replicates: "IM_REPLICATES", im_rsd: "IM_RSD" },
+      im_technique: "IM_TECHNIQUE", drift_gas: "DRIFT_GAS", im_calibration_range: "IM_CALIBRATION_RANGE", im_calibrant_gas: "IM_CALIBRANT_GAS", im_calibration_timing: "IM_CALIBRATION_TIMING" },
     msp: { name: "Name", smiles: "SMILES", inchi: "InChI", adduct: "Precursor_type", precursor_mz: "PrecursorMZ", charge: "Charge",
       instrument_type: "Instrument", ms1_analyzer: "MS1_analyzer", mass_analyzer: "Mass_analyzer", ionization: "Ionization",
       fragmentation_method: "Fragmentation_method", irradiation_time: "Irradiation_time", laser_wavelength: "Laser_wavelength", laser_energy: "Laser_energy", collision_energy: "Collision_energy", collision_energy_unit: "Collision_energy_unit",
@@ -1605,8 +1595,7 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       underivatized_smiles: "Underivatized_SMILES", underivatized_inchi: "Underivatized_InChI", spectrum_type: "Peak_type",
       resolution: "Resolution", fragment_mass_accuracy: "Fragment_mass_accuracy", collision_gas: "Collision_gas",
       fragment_scan_range: "Fragment_scan_range", ccs: "CCS",
-      im_technique: "IM_technique", drift_gas: "Drift_gas", im_calibrant: "IM_calibrant", im_calibrant_gas: "IM_calibrant_gas", im_calibration_timing: "IM_calibration_timing",
-      im_replicates: "IM_replicates", im_rsd: "IM_RSD" },
+      im_technique: "IM_technique", drift_gas: "Drift_gas", im_calibration_range: "IM_calibration_range", im_calibrant_gas: "IM_calibrant_gas", im_calibration_timing: "IM_calibration_timing" },
   };
   const fmtNum = (x) => String(+Number(x).toFixed(6));
 
@@ -1692,14 +1681,10 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       const i = inst();
       if (i.status === "ok" && F().imTechniqueForInstrument(i.value)) return "derived";
     }
-    if (id === "im_rsd") {   // a single injection has no spread
-      const n = effective(sp, "im_replicates", supplied);
-      if (n.status === "ok" && n.value < 2) return false;
-    }
-    if (id === "im_calibrant" || id === "im_calibrant_gas" || id === "im_calibration_timing") {
+    if (id === "im_calibration_range" || id === "im_calibrant_gas" || id === "im_calibration_timing") {
       let t = effective(sp, "im_technique", supplied);
       if (t.status !== "ok") { const i = inst(); const d = i.status === "ok" ? F().imTechniqueForInstrument(i.value) : null; t = d ? { status: "ok", value: d } : t; }
-      if ((id === "im_calibrant" || id === "im_calibration_timing") && t.status === "ok" && t.value === "DTIMS stepped-field") return false;   // CCS measured directly
+      if ((id === "im_calibration_range" || id === "im_calibration_timing") && t.status === "ok" && t.value === "DTIMS stepped-field") return false;   // CCS measured directly
       // the reference gas matters where calibrants are often taken from another gas (He values for N2 runs)
       if (id === "im_calibrant_gas" && !(t.status === "ok" && (t.value === "TWIMS" || t.value === "cyclic IMS"))) return false;
     }
@@ -1732,7 +1717,7 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       const inst = LSD.fields.resolve("instrument_type", sp.raw.instrument_type);
       if (gaps.im_technique && gaps.im_technique.status === "missing" && inst.status === "ok" && LSD.fields.imTechniqueForInstrument(inst.value)) delete gaps.im_technique;
       const tech = LSD.fields.resolve("im_technique", sp.raw.im_technique);
-      if (gaps.im_calibrant && tech.status === "ok" && tech.value === "DTIMS stepped-field") delete gaps.im_calibrant;   // direct CCS
+      if (gaps.im_calibration_range && tech.status === "ok" && tech.value === "DTIMS stepped-field") delete gaps.im_calibration_range;   // direct CCS
     }
     // organism / body part / environment only for biological samples (kept while the origin is
     // still unknown, since it may be entered on the page)
@@ -1988,10 +1973,8 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
         ccs: "189.6",
         im_technique: "TIMS",
         drift_gas: "N2",
-        im_calibrant: "Agilent ESI tune mix",
+        im_calibration_range: "118-2722",
         im_calibration_timing: "internal: calibrant in every run",
-        im_replicates: "3",
-        im_rsd: "0.4",
         ms_level: "MS2",
         spectrum_origin: "analytical standard mixture",
         derivatized: "no",
@@ -2239,10 +2222,8 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
     im_calibrant_gas: "N2",
     im_technique: "TIMS",
     drift_gas: "N2",
-    im_calibrant: "Agilent ESI tune mix",
+    im_calibration_range: "118-2722",
     im_calibration_timing: "internal: calibrant in every run",
-    im_replicates: "3",
-    im_rsd: "0.4",
   };
 
   // "Allowed values" column of the field reference: what each field accepts, from the field catalogue.
@@ -2257,7 +2238,7 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       resolution: "Number > 0, optionally with its m/z (60000 at m/z 200), or \"low resolution\"",
       fragment_scan_range: "m/z range with low < high (50-1000), or one limit: >= 50 or <= 1000",
       ccs: "One or more numbers > 0 in Å² (MS:1002954), comma-separated for several mobility peaks. Measured values only",
-      im_calibrant: "Free text",
+      im_calibration_range: "Two whole numbers, low-high, low < high (e.g. 118-2722), m/z",
     };
     if (fixed[f.id]) return fixed[f.id];
     const k = f.kind;
@@ -2272,8 +2253,6 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
       return `${what}; common ones also by name (${F.options(f.id).slice(0, 3).map((o) => o.value.replace(/ \[.*$/, "")).join(", ")} …)`;
     }
     if (k === "quantity") return `Number > 0 with a unit: ${[...new Set(Object.values(f.units))].join(", ")}`;
-    if (k === "count") return "Whole number ≥ 1";
-    if (k === "percent") return f.allowZero ? "Number ≥ 0 (%)" : "Number > 0 (%)";
     if (k === "text") return "Free text";
     return "";
   }
@@ -2742,11 +2721,9 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
           ccs_angstrom2: r.im.ccs || null,
           technique: v.im_technique ? v.im_technique.value : null,
           drift_gas: v.drift_gas ? v.drift_gas.value : null,
-          calibrant: v.im_calibrant ? v.im_calibrant.value : null,   // null for stepped-field DTIMS
+          calibration_mz_range: v.im_calibration_range ? v.im_calibration_range.value : null,   // null for stepped-field DTIMS
           calibrant_reference_gas: v.im_calibrant_gas ? v.im_calibrant_gas.value : null,   // TWIMS / cyclic IMS only
           calibration_timing: v.im_calibration_timing ? v.im_calibration_timing.value : null,   // null for stepped-field DTIMS
-          injections: v.im_replicates ? v.im_replicates.value : null,
-          replicate_rsd_percent: v.im_rsd ? v.im_rsd.value : null,
         };
         out.supplied_on_page = Object.keys(v).filter((id) => v[id].from === "dashboard");
         out.peaks = sp.peaks.filter(([m, i]) => m > 0 && i > 0);
