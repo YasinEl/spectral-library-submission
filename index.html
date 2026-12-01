@@ -190,6 +190,8 @@ td.bad { color: var(--bad); font-weight: 600; }
 .stat.needs .stat-n { color: var(--needs); }
 .stat.error .stat-n { color: var(--bad); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.9rem; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; font-size: 0.9rem; }
+.pager button[disabled] { opacity: 0.45; cursor: default; }
 .toolbar select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 
 .results td.spec { min-width: 150px; }
@@ -335,6 +337,7 @@ tr.row-ok td:first-child { box-shadow: inset 3px 0 0 var(--good); }
         <span id="shown-count" class="muted"></span>
       </div>
       <div class="scroll-x"><table class="results" id="results"></table></div>
+      <div class="pager" id="review-pager" hidden></div>
     </section>
 
     <section class="card" id="submit-card" hidden aria-labelledby="h-submit">
@@ -2600,6 +2603,8 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
     return c;
   }
 
+  const REVIEW_PAGE_SIZE = 10;   // spectra per page in the review table
+  let reviewPage = 0;
   function renderReview() {
     const has = state.spectra.length > 0;
     $("review-card").hidden = !has;
@@ -2613,13 +2618,21 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
 
     const filter = $("filter").value;
     const shown = state.spectra.filter((sp) => filter === "all" || state.results.get(sp.uid).status === filter);
-    const LIMIT = 400;
-    $("shown-count").textContent = shown.length > LIMIT ? `first ${LIMIT} of ${shown.length}` : `${shown.length} shown`;
+    const pages = Math.max(1, Math.ceil(shown.length / REVIEW_PAGE_SIZE));
+    reviewPage = Math.min(Math.max(0, reviewPage), pages - 1);
+    const from = reviewPage * REVIEW_PAGE_SIZE, to = Math.min(from + REVIEW_PAGE_SIZE, shown.length);
+    $("shown-count").textContent = shown.length > REVIEW_PAGE_SIZE ? `${from + 1}–${to} of ${shown.length}` : `${shown.length} shown`;
+    const goTo = (p) => { reviewPage = p; renderReview(); $("results").scrollIntoView({ block: "nearest" }); };
+    $("review-pager").hidden = pages < 2;
+    $("review-pager").replaceChildren(
+      el("button", { type: "button", class: "btn", text: "‹ Previous", disabled: reviewPage === 0 ? "" : null, onclick: () => goTo(reviewPage - 1) }),
+      el("span", { class: "muted", text: `Page ${reviewPage + 1} of ${pages}` }),
+      el("button", { type: "button", class: "btn", text: "Next ›", disabled: reviewPage >= pages - 1 ? "" : null, onclick: () => goTo(reviewPage + 1) }));
     const labels = Object.fromEntries(LSD.fields.FIELDS.map((f) => [f.id, f.label]));
 
     $("results").replaceChildren(
       el("thead", {}, el("tr", {}, ["Spectrum", "Peaks", "Precursor m/z", "Adduct", "Expected m/z", "Error", "Status", "What to do"].map((h) => el("th", { scope: "col", text: h })))),
-      el("tbody", {}, shown.slice(0, LIMIT).map((sp) => {
+      el("tbody", {}, shown.slice(from, to).map((sp) => {
         const r = state.results.get(sp.uid);
         const mz = r.mz;
         const notes = [
@@ -2867,7 +2880,7 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
     $("example-load").addEventListener("click", () => closeExampleDialog(true));
     $("example-cancel").addEventListener("click", () => closeExampleDialog(false));
     $("example-dialog").addEventListener("cancel", (e) => { e.preventDefault(); closeExampleDialog(false); });
-    $("filter").addEventListener("change", renderReview);
+    $("filter").addEventListener("change", () => { reviewPage = 0; renderReview(); });
     $("drop-errors").addEventListener("click", dropErrors);
     $("submit-form").addEventListener("submit", submit);
     renderAll();   // starts empty: steps 2-4 appear once spectra are added (files or "Load example")
