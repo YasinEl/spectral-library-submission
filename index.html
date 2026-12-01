@@ -1174,9 +1174,9 @@ globalThis.LSD.ONTOLOGY = {"version":"4.2.15","fields":{"instrument_type":[{"id"
     { id: "im_calibrant_gas", label: "IM calibrant reference gas", ask: true, kind: "choice", requiredWith: "im", placeholder: "N2, He …",
       keys: ["IM_CALIBRANT_GAS", "CALIBRANT_GAS", "CCS_CALIBRANT_GAS", "CALIBRANT_REFERENCE_GAS", "CALIBRATION_GAS"],
       help: "Only when the spectrum has a CCS value. Only for TWIMS and cyclic IMS: the drift gas in which the calibrants' reference CCS values were measured. Calibrating with helium reference values for a nitrogen measurement is a known source of error." },
-    { id: "im_calibration_timing", label: "IM calibration timing", ask: true, kind: "choice", requiredWith: "im",
+    { id: "im_calibration_timing", label: "Time of last IM calibration", ask: true, kind: "choice", requiredWith: "im",
       placeholder: "internal: calibrant in every run, external: same day, external: an earlier day",
-      keys: ["IM_CALIBRATION_TIMING", "CCS_CALIBRATION_TIMING", "IM_CALIBRATION", "CALIBRATION_TIMING", "MOBILITY_CALIBRATION"],
+      keys: ["IM_CALIBRATION_TIMING", "CCS_CALIBRATION_TIMING", "IM_CALIBRATION", "CALIBRATION_TIMING", "MOBILITY_CALIBRATION", "TIME_OF_LAST_IM_CALIBRATION", "LAST_IM_CALIBRATION"],
       help: "Only when the spectrum has a CCS value. When the ion mobility calibration behind these CCS values was measured: internal (calibrant in every run, e.g. a Bruker calibration segment), external on the same day, or external on an earlier day." },
     { id: "ccs", label: "CCS (Å²)", kind: "ccs", allowNone: true, optional: true, im: true,   // per spectrum, from the file only
       keys: ["CCS", "COLLISIONAL_CROSS_SECTION", "COLLISION_CROSS_SECTION", "CCS_A2", "CCS_ANGSTROM2"],
